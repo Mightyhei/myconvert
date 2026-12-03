@@ -4,6 +4,22 @@
 
 > 全程本地处理，不上传云端，无广告、无会员。
 
+<p align="center">
+  <img src="assets/readme/cover.png" alt="myconvert 音乐格式转换 · 封面" width="420">
+</p>
+
+## 界面预览
+
+| 浅色模式 | 深色模式 |
+| --- | --- |
+| <img src="assets/readme/ui-light.png" alt="myconvert 浅色模式界面"> | <img src="assets/readme/ui-dark.png" alt="myconvert 深色模式界面"> |
+
+## 功能亮点
+
+| 格式与码率自选 | CUE 整轨自动分轨 | 批量转换与深色模式 |
+| --- | --- | --- |
+| <img src="assets/readme/feature-format.png" alt="FLAC 无损、MP3 128-320kbps、AAC m4a 任选"> | <img src="assets/readme/feature-cue.png" alt="整轨 + CUE 自动切分并命名"> | <img src="assets/readme/feature-batch.png" alt="批量队列、打包下载、深色模式"> |
+
 ## 功能特性
 
 - **常用格式全覆盖**：WAV、DSF/DFF、FLAC、OGG/OPUS、WMA、MP3、M4A/AAC、APE、WV、AIFF 等之间互转
@@ -59,6 +75,7 @@ pyinstaller py打包命令.spec
 app.py              原生窗口入口（pywebview）
 server.py           本地 HTTP 服务与转码核心（纯标准库 + FFmpeg）
 index.html          应用界面
+assets/readme/      README 展示用图片
 py打包命令.spec     PyInstaller 配置
 创建安装包命令.iss  Inno Setup 安装脚本
 启动myconvert.bat   开发模式启动
