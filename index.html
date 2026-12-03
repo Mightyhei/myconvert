@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>myconvert</title>
+<script>
+/* 尽早应用已保存主题，避免启动闪白/闪黑 */
+try{
+  const s = JSON.parse(localStorage.getItem("myconvert:settings") || "{}");
+  if (s.theme === "dark") document.documentElement.dataset.theme = "dark";
+}catch(e){}
+</script>
+<style>
+:root{
+  /* 浅色模式色板 */
+  --bg:#f5f7fa; --panel:#ffffff; --float:#e8ecf1;
+  --ink:#16202e; --sub:#5a6b7e; --muted:#8a94a3;
+  --sub-brand:#5a6b7e;
+  --accent:#2e8fbf; --accent-ink:#ffffff; --ok:#008763; --err:#c93a3a; --warn:#b06a08;
+  --line:rgba(22,32,46,.09); --line-strong:rgba(22,32,46,.16);
+  --field:#ffffff; --field-line:rgba(22,32,46,.14);
+  --accent-06:rgba(46,143,191,.06); --accent-08:rgba(46,143,191,.08);
+  --accent-14:rgba(46,143,191,.14); --accent-22:rgba(46,143,191,.22);
+  --accent-35:rgba(46,143,191,.35); --accent-40:rgba(46,143,191,.40);
+  --accent-70:rgba(46,143,191,.70);
+  --ok-35:rgba(0,135,99,.35); --err-12:rgba(201,58,58,.12); --err-35:rgba(201,58,58,.35);
+  --err-70:rgba(201,58,58,.70); --warn-12:rgba(176,106,8,.12); --warn-35:rgba(176,106,8,.35);
+  --sb-bg:rgba(245,247,250,.82);
+  --scroll:rgba(22,32,46,.22); --scroll-hover:rgba(22,32,46,.32);
+}
+[data-theme=dark]{
+  /* 深色模式色板：同套排版、品牌青加深一档反相 */
+  --bg:#0f172a; --panel:#182338; --float:#243248;
+  --ink:#e9ecf1; --sub:#aeb9c9; --muted:#77839a;
+  --sub-brand:rgba(88,178,220,.85);
+  --accent:#58b2dc; --ok:#00aa90; --err:#e06c66; --warn:#d99a3d;
+  --line:rgba(233,236,241,.10); --line-strong:rgba(233,236,241,.18);
+  --field:#1c2942; --field-line:rgba(233,236,241,.16);
+  --accent-06:rgba(88,178,220,.08); --accent-08:rgba(88,178,220,.10);
+  --accent-14:rgba(88,178,220,.16); --accent-22:rgba(88,178,220,.26);
+  --accent-35:rgba(88,178,220,.40); --accent-40:rgba(88,178,220,.48);
+  --accent-70:rgba(88,178,220,.70);
+  --ok-35:rgba(0,170,144,.42); --err-12:rgba(224,108,102,.14); --err-35:rgba(224,108,102,.42);
+  --err-70:rgba(224,108,102,.70); --warn-12:rgba(217,154,61,.14); --warn-35:rgba(217,154,61,.42);
+  --sb-bg:rgba(15,23,42,.82);
+  --scroll:rgba(233,236,241,.22); --scroll-hover:rgba(233,236,241,.32);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.6 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+  transition:background-color .25s ease-out,color .25s ease-out}
+::selection{background:var(--accent-22)}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:5px;
+  border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--scroll-hover);background-clip:content-box;border:3px solid transparent}
+.layout{display:flex;min-height:100vh}
+
+/* ---------- 左侧边栏（毛玻璃） ---------- */
+.sidebar{width:320px;flex-shrink:0;background:var(--sb-bg);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-right:1px solid var(--line);
+  padding:28px 24px 20px;display:flex;flex-direction:column;
+  transition:background-color .25s ease-out,border-color .25s ease-out}
+.brandrow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+/* 品牌标识：W9 超粗字重 + 紧字距 + 双色分词 */
+.brand{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:27px;font-weight:900;letter-spacing:-.02em;line-height:1.15;white-space:nowrap}
+.brand .b-my{color:var(--accent)}
+.brand .b-conv{color:var(--ink)}
+.side-sub{font-size:12px;color:var(--sub-brand);letter-spacing:4px;margin-top:2px}
+/* 亮暗模式切换按钮（浅色 / 深色 二选一） */
+.theme-seg{display:flex;flex-shrink:0;margin-top:5px;border:1px solid var(--field-line);
+  border-radius:7px;overflow:hidden;background:var(--panel)}
+.theme-seg button{border:none;background:transparent;padding:5px 10px;font-size:11px;
+  color:var(--muted);cursor:pointer;font-family:inherit;line-height:1.3;
+  transition:background-color .2s ease-out,color .2s ease-out}
+.theme-seg button+button{border-left:1px solid var(--field-line)}
+.theme-seg button:hover{color:var(--ink)}
+.theme-seg button.active{background:var(--accent);color:#fff}
+.theme-seg button.active:hover{color:#fff}
+.side-rule{border:none;border-top:1px solid var(--line);margin:20px 0 16px}
+.side-label{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 8px;letter-spacing:1px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-width:0;padding:9px 6px;border:1px solid var(--field-line);
+  background:var(--panel);border-radius:8px;cursor:pointer;color:var(--sub);
+  transition:background-color .2s ease-out,border-color .2s ease-out,color .2s ease-out;
+  text-align:center;font-family:inherit}
+.seg button b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.seg button small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.seg button:hover{border-color:var(--line-strong)}
+.seg button.active{background:var(--accent);border-color:var(--accent)}
+.seg button.active b{color:#fff}
+.seg button.active small{color:rgba(255,255,255,.85)}
+.ctl{margin:0}
+select,#outdir{width:100%;padding:8px 12px;border:1px solid var(--field-line);
+  border-radius:8px;font-size:13px;font-family:inherit;background:var(--field);
+  color:var(--ink);outline:none;transition:border-color .2s ease-out}
+select:focus,#outdir:focus{border-color:var(--accent)}
+select option{background:var(--panel);color:var(--ink)}
+.dirrow{display:flex;gap:8px;align-items:stretch}
+#outdir{flex:1;min-width:0}
+#pickDirBtn{flex-shrink:0;width:40px;border:1px solid var(--field-line);
+  background:var(--panel);border-radius:8px;cursor:pointer;font-size:16px;line-height:1;
+  color:var(--sub);transition:background-color .2s ease-out,color .2s ease-out}
+#pickDirBtn:hover{background:var(--float);color:var(--ink)}
+#pickDirBtn:disabled{opacity:.4;cursor:not-allowed}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--accent)}
+.side-spacer{flex:1;min-height:24px}
+.badge{font-size:12px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel);color:var(--muted);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:var(--ok-35)}
+.badge.warn{color:var(--warn);border-color:var(--warn-35)}
+.badge.err{color:var(--err);border-color:var(--err-35)}
+.copyright{margin-top:10px;text-align:center;color:var(--muted);font-size:11px}
+
+/* ---------- 右侧主区 ---------- */
+.main{flex:1;min-width:0;padding:24px 28px;display:flex;flex-direction:column}
+.runbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.runbar .runstatus{font-size:12px;color:var(--muted)}
+#dropzone{display:block;cursor:pointer;border:1px dashed var(--line-strong);
+  border-radius:12px;padding:34px 16px;text-align:center;color:var(--muted);
+  transition:border-color .2s ease-out,color .2s ease-out,background-color .2s ease-out;
+  margin-bottom:16px}
+#dropzone.drag{border-color:var(--accent);color:var(--accent);
+  background:var(--accent-06)}
+#dropzone p{margin:4px 0 0;font-size:14px;color:var(--sub)}
+#dropzone .dz-main{font-size:14px;color:var(--ink);font-weight:500}
+#dropzone .dz-sub{font-size:12px;color:var(--muted)}
+.listcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:18px 20px;display:flex;flex-direction:column;flex:1;min-height:460px}
+.listcard h2{margin:0 0 12px;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:1px}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.filelist{list-style:none;margin:0;padding:0;flex:1;overflow-y:auto}
+.filelist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line);margin-bottom:6px;background:var(--bg);font-size:13px;
+  position:relative;overflow:hidden;transition:border-color .2s ease-out}
+/* 背景进度条：左到右按百分比填充 */
+.filelist li::before{content:"";position:absolute;left:0;top:0;bottom:0;
+  width:var(--prog,0%);background:var(--accent-14);pointer-events:none;
+  transition:width .25s ease;z-index:0}
+.filelist li>*{position:relative;z-index:1}
+/* 转换完成：进度条满格 + 品牌色边框 */
+.filelist li.done{border-color:var(--accent-70,var(--accent))}
+.filelist li.errrow{border-color:var(--err-70)}
+.filelist .fbody{flex:1;min-width:0}
+.filelist .fname{display:flex;align-items:baseline;gap:8px;min-width:0;font-weight:500;color:var(--ink)}
+.filelist .fname-txt{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filelist .fsize{color:var(--muted);font-size:12px;flex-shrink:0;font-weight:400}
+.filelist .kind{font-size:11px;padding:2px 8px;border-radius:6px;
+  background:var(--warn-12);color:var(--warn);flex-shrink:0}
+.filelist .rm{border:none;background:none;color:var(--muted);cursor:pointer;font-size:14px;
+  padding:2px 8px;border-radius:6px;transition:background-color .2s ease-out,color .2s ease-out}
+.filelist .rm:hover{background:var(--err-12);color:var(--err)}
+.filelist .fpct{flex-shrink:0;font-size:12px;color:var(--muted);width:96px;text-align:right}
+.filelist .fmsg{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filelist .fmsg.err{color:var(--err)}
+.filelist .fdl{flex-shrink:0;padding:3px 10px;border:1px solid var(--field-line);
+  background:var(--panel);border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;
+  color:var(--accent);font-family:inherit;transition:background-color .2s ease-out,border-color .2s ease-out}
+.filelist .fdl:hover{background:var(--accent-08);border-color:var(--accent-40)}
+#actionsBlock{margin-bottom:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button.primary{width:100%;padding:12px;border:none;border-radius:8px;background:var(--accent);
+  color:var(--accent-ink);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;
+  transition:background-color .2s ease-out}
+button.primary:hover{filter:brightness(1.08)}
+button.primary:disabled{background:var(--float);color:var(--muted);cursor:not-allowed;filter:none}
+button.ghost{padding:7px 14px;border:1px solid var(--field-line);background:var(--panel);
+  border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:var(--sub);
+  font-family:inherit;transition:background-color .2s ease-out,color .2s ease-out,border-color .2s ease-out}
+button.ghost:hover{background:var(--float);color:var(--ink)}
+button.ghost:disabled{opacity:.4;cursor:not-allowed}
+.hidden{display:none !important}
+.fileinput-hidden{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;overflow:hidden}
+@media (max-width:860px){
+  .layout{flex-direction:column}
+  .sidebar{width:100%;border-right:none;border-bottom:1px solid var(--line)}
+  .side-spacer{min-height:8px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brandrow">
+      <div>
+        <div class="brand"><span class="b-my">my</span><span class="b-conv">convert</span></div>
+        <div class="side-sub">音乐格式转换</div>
+      </div>
+      <div class="theme-seg" id="themeSeg" title="切换亮暗模式">
+        <button data-mode="light" class="active">浅色</button>
+        <button data-mode="dark">深色</button>
+      </div>
+    </div>
+    <hr class="side-rule">
+    <div class="side-label">输出格式</div>
+    <div class="seg" id="fmtSeg">
+      <button data-fmt="flac"><b>FLAC</b><small>无损</small></button>
+      <button data-fmt="mp3" class="active"><b>MP3</b><small>有损</small></button>
+      <button data-fmt="aac"><b>AAC</b><small>m4a 容器</small></button>
+    </div>
+    <div class="side-label" id="bitrateLabel" style="margin-top:20px">码率（kbps）</div>
+    <div class="ctl">
+      <select id="bitrate">
+        <option value="128">128</option>
+        <option value="160">160</option>
+        <option value="192">192</option>
+        <option value="256" selected>256</option>
+        <option value="320">320（高音质）</option>
+      </select>
+    </div>
+    <hr class="side-rule">
+    <div class="side-label">输出目录</div>
+    <div class="dirrow">
+      <input type="text" id="outdir" spellcheck="false" placeholder="留空则使用默认目录">
+      <button id="pickDirBtn" title="选择文件夹">…</button>
+    </div>
+    <hr class="side-rule">
+    <div class="side-label">分轨</div>
+    <label class="check">
+      <input type="checkbox" id="cueToggle" checked>
+      <span>识别 CUE 并自动分轨</span>
+    </label>
+    <div class="side-spacer"></div>
+    <div id="ffmpegBadge" class="badge">正在检测 ffmpeg…</div>
+    <div class="copyright">Copyright @万能小黑 2026 · v1.1.0</div>
+  </aside>
+
+  <main class="main">
+    <div class="runbar hidden" id="runBar">
+      <button class="ghost" id="stopBtn">停止</button>
+      <span class="runstatus" id="runStatus"></span>
+    </div>
+    <label id="dropzone" for="fileInput">
+      <p class="dz-main">拖拽文件到这里，或点击选择</p>
+      <p class="dz-sub">支持 wav · dsf · flac · ogg · wma · mp3 · m4a 等多文件</p>
+    </label>
+    <input type="file" id="fileInput" multiple class="fileinput-hidden"
+      accept=".wav,.dsf,.dff,.flac,.ogg,.oga,.opus,.wma,.mp3,.m4a,.aac,.m4b,.ape,.wv,.aiff,.aif,.iso,.cue,.txt">
+    <section class="listcard">
+      <h2>文件列表</h2>
+      <div class="empty" id="emptyTip">添加后的文件将出现在这里</div>
+      <ul class="filelist" id="fileList"></ul>
+      <div class="hidden" id="actionsBlock">
+        <div class="actions">
+          <button class="ghost" id="zipBtn">打包下载全部</button>
+          <button class="ghost" id="revealBtn">打开文件位置</button>
+        </div>
+      </div>
+      <button class="primary" id="convertBtn" disabled>开始转换</button>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const API = "";
+let files = [];        // {id, name, size, file}
+let fmt = "mp3";
+let jobId = null;
+let polling = null;
+let lastProgress = null;
+let jobState = "idle"; // idle / running / finished
+
+const LS_KEY = "myconvert:settings";
+
+function saveSettings(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      fmt, bitrate: $("bitrate").value,
+      outdir: $("outdir").value, cue: $("cueToggle").checked,
+      theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light"
+    }));
+  }catch(e){}
+}
+function loadSettings(){
+  try{
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || "{}");
+    setFmt(s.fmt || "mp3");
+    // 恢复已保存码率：若与当前格式选项匹配则回填
+    const sel = $("bitrate");
+    if (s.bitrate && [...sel.options].some(o => o.value === s.bitrate)){
+      sel.value = s.bitrate;
+    }
+    if (s.outdir) $("outdir").value = s.outdir;
+    if (typeof s.cue === "boolean") $("cueToggle").checked = s.cue;
+  }catch(e){}
+}
+function setFmt(f){
+  fmt = f;
+  document.querySelectorAll("#fmtSeg button").forEach(b =>
+    b.classList.toggle("active", b.dataset.fmt === f));
+  const sel = $("bitrate");
+  if (f !== "flac"){
+    sel.innerHTML = "";
+    ["128","160","192","256","320"].forEach(v => {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = (v === "320") ? "320（高音质）" : v;
+      sel.appendChild(o);
+    });
+    sel.value = "256";
+    $("bitrateLabel").textContent = "码率（kbps）";
+  } else {
+    sel.innerHTML = "";
+    const o1 = document.createElement("option");
+    o1.value = "full"; o1.textContent = "无损（原采样率）";
+    const o2 = document.createElement("option");
+    o2.value = "cd"; o2.textContent = "CD 音质（16bit/44.1kHz）";
+    sel.appendChild(o1); sel.appendChild(o2);
+    sel.value = "full";
+    $("bitrateLabel").textContent = "FLAC 音质";
+  }
+  saveSettings();
+}
+
+/* ---------- 文件列表 ---------- */
+function fmtSize(b){
+  if (b >= 1073741824) return (b/1073741824).toFixed(2) + " GB";
+  if (b >= 1048576) return (b/1048576).toFixed(1) + " MB";
+  if (b >= 1024) return Math.round(b/1024) + " KB";
+  return b + " B";
+}
+function isCue(name){ return /\.(cue|txt)$/i.test(name); }
+function addFiles(list){
+  for (const f of list){
+    if (!f.size) continue;
+    files.push({id: crypto.randomUUID(), name: f.name, size: f.size, file: f});
+  }
+  if (jobState === "finished") jobState = "idle";
+  renderFiles();
+}
+function removeFile(id){
+  files = files.filter(x => x.id !== id);
+  if (jobState === "finished") jobState = "idle";
+  renderFiles();
+}
+function buildFileRow(f){
+  const li = document.createElement("li");
+  li.dataset.id = f.id;
+  const cue = isCue(f.name);
+  li.innerHTML =
+    `<span class="fbody"><span class="fname" title="${f.name}">` +
+    `<span class="fname-txt"></span>` +
+    `<span class="fsize">${fmtSize(f.size)}</span></span>` +
+    `<span class="fmsg"></span></span>` +
+    (cue ? `<span class="kind">CUE</span>` : "") +
+    `<span class="fpct"></span>` +
+    `<button class="fdl hidden">下载</button>` +
+    `<button class="rm" title="移除">✕</button>`;
+  li.querySelector(".fname-txt").textContent = f.name;
+  li.querySelector(".rm").onclick = () => removeFile(f.id);
+  return li;
+}
+function renderFiles(){
+  const ul = $("fileList");
+  $("emptyTip").classList.toggle("hidden", files.length > 0);
+  // 复用已有行节点：进度轮询时只更新宽度，CSS 过渡才能平滑动画
+  const byId = new Map();
+  ul.querySelectorAll("li[data-id]").forEach(li => byId.set(li.dataset.id, li));
+  const frag = document.createDocumentFragment();
+  for (const f of files){
+    let li = byId.get(f.id);
+    if (!li) li = buildFileRow(f);
+    byId.delete(f.id);
+    paintFileProgress(li, f);
+    frag.appendChild(li);
+  }
+  byId.forEach(li => li.remove());
+  ul.replaceChildren(frag);
+  updateConvertBtn();
+}
+function updateConvertBtn(){
+  const btn = $("convertBtn");
+  if (jobState === "running"){
+    // 转换中：保持禁用，文案由 setBusy 管理
+    btn.classList.remove("done", "warn");
+    btn.disabled = true;
+    return;
+  }
+  if (jobState === "finished" && lastProgress){
+    // 转换完成：点击即清空并新建任务
+    btn.classList.remove("done", "warn");
+    btn.textContent = "清空并新建任务";
+    btn.disabled = false;
+    return;
+  }
+  btn.classList.remove("done", "warn");
+  btn.textContent = "开始转换";
+  btn.disabled = !(window.__ffmpegOk && files.length > 0);
+}
+
+/* ---------- 状态 ---------- */
+async function loadStatus(){
+  try{
+    const r = await fetch(API + "/api/status");
+    const s = await r.json();
+    const b = $("ffmpegBadge");
+    window.__ffmpegOk = s.ok;
+    if (!s.ok){
+      b.className = "badge err";
+      b.textContent = "✘ 未找到 ffmpeg（安装后刷新本页）";
+    } else {
+      const ver = (s.ffmpeg_version || "").replace(/^ffmpeg version /, "");
+      const warn = /bilibili/.test(s.ffmpeg_source || "");
+      b.className = "badge " + (warn ? "warn" : "ok");
+      b.title = s.ffmpeg + "\n来源：" + s.ffmpeg_source + "\n版本：" + ver;
+      b.textContent = warn ? "FFmpeg 已运行 ⚠（临时版）" : "FFmpeg 已运行 ✓";
+    }
+    if (s.default_output_dir && !$("outdir").value)
+      $("outdir").value = s.default_output_dir;
+    updateConvertBtn();
+  }catch(e){
+    $("ffmpegBadge").className = "badge err";
+    $("ffmpegBadge").textContent = "✘ 无法连接本地服务";
+    window.__ffmpegOk = false;
+    updateConvertBtn();
+  }
+}
+
+/* ---------- 上传与转换 ---------- */
+async function uploadAll(){
+  const jid = crypto.randomUUID();
+  for (const f of files){
+    const res = await fetch(API + "/api/upload", {
+      method: "POST",
+      headers: {
+        "X-File-Name": encodeURIComponent(f.name),
+        "X-Job": jid,
+        "Content-Type": "application/octet-stream"
+      },
+      body: f.file
+    });
+    const j = await res.json();
+    if (!res.ok || !j.ok) throw new Error("上传 " + f.name + " 失败：" + (j.error || res.status));
+    f.saved = j.saved;
+  }
+  return jid;
+}
+
+async function startConvert(){
+  const outdir = $("outdir").value.trim();
+  if (!outdir){ alert("请先填写输出目录"); return; }
+  const isFlac = fmt === "flac";
+  const bitrate = isFlac ? 256 : (parseInt($("bitrate").value, 10) || 256);
+  const flacQuality = isFlac ? $("bitrate").value : "full";
+  const useCue = $("cueToggle").checked;
+
+  setBusy(true, "正在上传文件…");
+  try{
+    const jid = await uploadAll();
+    setBusy(true, "正在创建转换任务…");
+    const r = await fetch(API + "/api/convert", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({job: jid, format: fmt, bitrate, flac_quality: flacQuality, output_dir: outdir, use_cue: useCue})
+    });
+    const j = await r.json();
+    if (!r.ok){
+      let msg = j.error || ("HTTP " + r.status);
+      if (j.tasks && j.tasks.length) msg += "\n" + j.tasks.map(t => t.label + "：" + t.error).join("\n");
+      throw new Error(msg);
+    }
+    jobId = j.job;
+    jobState = "running";
+    lastProgress = {tasks: j.tasks || [], outdir: j.outdir, finished: false};
+    $("actionsBlock").classList.add("hidden");
+    $("runBar").classList.remove("hidden");
+    renderProgress(j.tasks, true);
+    startPolling();
+  }catch(e){
+    setBusy(false);
+    $("runBar").classList.add("hidden");
+    alert("转换失败：" + e.message);
+  }
+}
+
+function setBusy(busy, label){
+  const btn = $("convertBtn");
+  if (busy){
+    btn.disabled = true;
+    btn.textContent = label || "转换中…";
+  } else {
+    updateConvertBtn();
+  }
+}
+
+function startPolling(){
+  stopPolling();
+  polling = setInterval(async () => {
+    try{
+      const r = await fetch(API + "/api/progress?job=" + jobId);
+      const j = await r.json();
+      if (j.error){
+        stopPolling();
+        jobId = null;
+        lastProgress = null;
+        jobState = "idle";
+        $("runBar").classList.add("hidden");
+        renderFiles();
+        setBusy(false);
+        return;
+      }
+      lastProgress = j;
+      renderProgress(j.tasks, !j.finished);
+      if (j.finished){
+        stopPolling();
+        onFinished(j);
+      }
+    }catch(e){ /* 网络抖动，继续轮询 */ }
+  }, 600);
+}
+function stopPolling(){
+  if (polling){ clearInterval(polling); polling = null; }
+}
+
+/* ---------- 进度映射：任务 → 文件列表行 ---------- */
+function fileTasks(f){
+  if (!lastProgress || !lastProgress.tasks) return [];
+  const tasks = lastProgress.tasks;
+  const byOrigin = tasks.filter(t => t.origin === f.name);
+  if (byOrigin.length) return byOrigin;
+  // CUE 文件：与同名音频配对，取该音频的分轨任务
+  if (isCue(f.name)){
+    const stem = f.name.replace(/\.[^.]+$/, "").toLowerCase();
+    const audio = files.find(x => !isCue(x.name) &&
+      x.name.replace(/\.[^.]+$/, "").toLowerCase() === stem);
+    if (audio) return fileTasks(audio);
+  }
+  // 兜底：按 label（兼容旧服务端，无 origin 字段）
+  return tasks.filter(t => t.label === f.name);
+}
+
+function downloadOut(output){
+  if (!jobId) return;
+  const fname = output.split(/[\\/]/).pop();
+  const fallback = () => {
+    const a = document.createElement("a");
+    a.href = API + "/api/download?job=" + jobId + "&file=" + encodeURIComponent(fname);
+    a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  // 应用窗口内：走应用进程的保存对话框可靠落盘（WebView2 里编程式下载不落盘）
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.save_output){
+    window.pywebview.api.save_output(jobId, fname).then(res => {
+      if (res && res.error) alert("下载失败：" + res.error);
+      // res.cancelled：用户取消，不做任何事
+    }).catch(fallback);
+    return;
+  }
+  fallback();
+}
+
+function paintFileProgress(li, f){
+  const pct = li.querySelector(".fpct");
+  const msg = li.querySelector(".fmsg");
+  const dl = li.querySelector(".fdl");
+  li.classList.remove("done", "errrow");
+  li.style.setProperty("--prog", "0%");
+  msg.classList.remove("err");
+  const tasks = fileTasks(f);
+  if (dl) dl.classList.add("hidden");
+  if (!tasks.length){
+    pct.textContent = "";
+    msg.textContent = "";
+    return;
+  }
+  const done = tasks.filter(t => t.status === "done").length;
+  const errs = tasks.filter(t => t.status === "error");
+  if (errs.length){
+    pct.textContent = "失败";
+    const detail = errs.map(t => t.error || t.label).join("；");
+    msg.textContent = detail;
+    msg.title = detail;
+    msg.classList.add("err");
+    li.classList.add("errrow");
+  } else if (done === tasks.length){
+    pct.textContent = "完成";
+    // 完成：背景进度条填满 + 蓝框（li.done）
+    li.style.setProperty("--prog", "100%");
+    li.classList.add("done");
+    const outs = tasks.filter(t => t.output).map(t => t.output);
+    const names = outs.map(t => t.split(/[\\/]/).pop()).join("、");
+    msg.textContent = names;
+    msg.title = names;
+    // 单个输出的行显示下载按钮（CUE 多轨用「打包下载全部」）
+    if (outs.length === 1 && jobId){
+      dl.classList.remove("hidden");
+      dl.onclick = () => downloadOut(outs[0]);
+    }
+  } else {
+    const avg = tasks.reduce((s, t) => s + (+t.pct || 0), 0) / tasks.length;
+    pct.textContent = (tasks.length > 1 ? "分轨 " + done + "/" + tasks.length + " · " : "") +
+      Math.floor(avg) + "%";
+    // 背景进度条：按平均百分比从左到右填充
+    li.style.setProperty("--prog", Math.floor(avg) + "%");
+    const cur = tasks.find(t => t.status === "running") || tasks[0];
+    msg.textContent = cur.message || "";
+  }
+}
+
+function renderProgress(tasks, live){
+  const done = tasks.filter(t => t.status === "done" || t.status === "error").length;
+  $("runStatus").textContent = live
+    ? "转换中 · 已完成 " + done + " / " + tasks.length
+    : "任务已结束";
+  $("stopBtn").disabled = !live;
+  renderFiles();
+}
+
+function onFinished(j){
+  const done = j.tasks.filter(t => t.status === "done");
+  jobState = "finished";
+  $("runBar").classList.add("hidden");
+  $("actionsBlock").classList.remove("hidden");
+  $("zipBtn").disabled = !done.length;
+  setBusy(false);
+}
+
+/* ---------- 事件 ---------- */
+$("fmtSeg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-fmt]");
+  if (b) setFmt(b.dataset.fmt);
+});
+/* ---------- 亮暗模式 ---------- */
+function applyTheme(mode){
+  const el = document.documentElement;
+  if (mode === "dark") el.dataset.theme = "dark";
+  else delete el.dataset.theme;
+  // 同步「浅色 / 深色」按钮的选中态
+  document.querySelectorAll("#themeSeg button").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === mode));
+  saveSettings();
+  // 通知应用进程记录主题（下次启动/对话框用对应品牌色图标）
+  try {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.set_theme){
+      window.pywebview.api.set_theme(mode);
+    }
+  } catch(e){}
+}
+$("themeSeg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-mode]");
+  if (b) applyTheme(b.dataset.mode);
+});
+$("bitrate").addEventListener("change", saveSettings);
+$("outdir").addEventListener("change", saveSettings);
+$("cueToggle").addEventListener("change", saveSettings);
+
+const dz = $("dropzone");
+$("fileInput").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+// 点击 dropzone 打开文件选择：dropzone 是 <label for="fileInput">，由 WebView 原生弹框，
+// 不用 JS 程序化 click()（对隐藏 input 的 .click() 不弹框）
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+});
+
+function clearJob(){
+  files = []; jobId = null; lastProgress = null; jobState = "idle";
+  stopPolling();
+  renderFiles();
+  $("actionsBlock").classList.add("hidden");
+  $("runBar").classList.add("hidden");
+  setBusy(false);
+}
+$("convertBtn").addEventListener("click", () => {
+  if (jobState === "finished"){ clearJob(); return; }
+  startConvert();
+});
+$("stopBtn").addEventListener("click", async () => {
+  if (!jobId) return;
+  await fetch(API + "/api/stop", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify({job: jobId})});
+});
+$("zipBtn").addEventListener("click", async () => {
+  if (!jobId) return;
+  const btn = $("zipBtn");
+  const origText = btn.textContent;
+  btn.disabled = true;
+  try {
+    // 优先走应用进程的保存对话框（Windows 桌面环境下可靠落盘）
+    let usedApp = false;
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.save_zip){
+      usedApp = true;
+      btn.textContent = "正在打包下载…";
+      try {
+        const res = await window.pywebview.api.save_zip(jobId);
+        if (res && res.error) {
+          alert("打包下载失败：" + res.error);
+        }
+        // res.cancelled：用户取消，不做任何事；res.ok：文件已按所选路径保存
+      } catch(e) { usedApp = false; }
+    }
+    // 仅当应用通道不可用（普通浏览器打开）时回退到浏览器下载
+    if (!usedApp) location.href = API + "/api/zip?job=" + jobId;
+  } finally {
+    btn.textContent = origText;
+    btn.disabled = false;
+  }
+});
+$("revealBtn").addEventListener("click", async () => {
+  if (!jobId) return;
+  const r = await fetch(API + "/api/reveal", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify({job: jobId})});
+  const j = await r.json();
+  if (!j.ok) { alert(j.hint || "无法打开文件位置"); return; }
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.reveal_folder
+      && j.target){
+    // 应用窗口：由窗口进程（点击时持前台焦点）直接打开资源管理器，可靠置顶
+    window.pywebview.api.reveal_folder(j.target);
+  } else if (j.folder && window.pywebview && window.pywebview.api
+      && window.pywebview.api.force_explorer_top){
+    // 旧版 app 兜底：让 app 进程把已打开的资源管理器窗口提到最前
+    window.pywebview.api.force_explorer_top(j.folder);
+  }
+});
+
+$("pickDirBtn").addEventListener("click", async () => {
+  const btn = $("pickDirBtn");
+  btn.disabled = true;
+  let picked = null, usedWebview = false;
+  try{
+    // 应用窗口内：让窗口进程（持前台焦点）直接弹"浏览文件夹"，天然置顶
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.pick_folder){
+      usedWebview = true;
+      try {
+        const res = await window.pywebview.api.pick_folder();
+        if (res && res.path) picked = res.path;
+      } catch(e) { usedWebview = false; }
+    }
+    // 普通浏览器打开、或应用内弹窗不可用时：回退到服务端弹窗
+    if (!usedWebview){
+      const r = await fetch(API + "/api/pick-dir", {method: "POST"});
+      const j = await r.json();
+      if (j.ok && j.path){
+        picked = j.path;
+      } else if (j.error && !j.cancelled){
+        alert("选择目录失败：" + j.error);
+      }
+    }
+    if (picked){
+      $("outdir").value = picked;
+      saveSettings();
+    }
+  }catch(e){
+    alert("选择目录失败：" + e);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+/* ---------- 启动 ---------- */
+loadSettings();
+// 同步「浅色 / 深色」按钮与已保存的主题
+applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+loadStatus();
+</script>
+</body>
+</html>

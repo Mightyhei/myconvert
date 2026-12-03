@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 运行数据与日志（含上传文件、转码临时文件、pid/port）
+data/
+uploads/
+pid
+port
+*.log
+
+# 构建产物
+build/
+dist/
+
+# 大体积本地资源：ffmpeg 自行下载或使用 Release 安装包
+ffmpeg/
+ffmpeg-backup/
+
+# 官网落地页源码（仅本地保留，不入库）
+site/
+
+# 推广素材（本地大文件）
+推广/
+
+# Qoder 站点发布元数据
+*.qoder.site
+
+# 系统文件
+Thumbs.db
+.DS_Store
